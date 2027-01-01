@@ -1,0 +1,40 @@
+name: certify
+
+# The dogfood: this sample partner re-certifies its ChannelRush integration against
+# a Junctivo suite on every push. It IS the CI story from the docs — a green check
+# here means the integration still conforms; a red one prints the fix list.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    env:
+      JUNCTIVO_PAT: ${{ secrets.JUNCTIVO_PAT }}
+      JUNCTIVO_URL: ${{ secrets.JUNCTIVO_URL }}
+      GATEWAY_URL: ${{ secrets.JUNCTIVO_GATEWAY_URL }}
+      GATEWAY_KEY: ${{ secrets.JUNCTIVO_GATEWAY_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require dogfood credentials
+        run: |
+          test -n "$JUNCTIVO_PAT" || { echo "::error::JUNCTIVO_PAT is required; certification may not be skipped"; exit 2; }
+          test -n "$GATEWAY_URL" || { echo "::error::JUNCTIVO_GATEWAY_URL is required"; exit 2; }
+          test -n "$GATEWAY_KEY" || { echo "::error::JUNCTIVO_GATEWAY_KEY is required"; exit 2; }
+
+      # A real partner's live integration is the traffic source (the monitored SKU
+      # captures it). This sample sends its conformant traffic through the gateway
+      # for the window the action opens; the reference requests live in
+      # traffic/send-conformant-traffic.sh.
+
+      - name: Certify against the ChannelRush suite
+        uses: Junctivo/certify-action@v2.0.1
+        with:
+          suite: channelrush-pms-core
+          pat: ${{ env.JUNCTIVO_PAT }}
+          url: ${{ env.JUNCTIVO_URL || 'https://api.junctivo.com' }}
+          cli-version: v2.0.1
+          capabilities: reservation_delivery=pull
+          traffic-command: ./traffic/send-conformant-traffic.sh
